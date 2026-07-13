@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>¡Chqeta'maj le Rutzil Wachaj! · Colegio Escolaris</title>
+<!--
+  ============================================================
+  NOTA PARA EL / LA DOCENTE (no visible para los estudiantes):
+
+  1) Coloca el enlace de tu Audio Overview aquí abajo, en la etiqueta
+     <audio id="audioPrincipal">, dentro de <source src="...">.
+     Puede ser un archivo subido a Canvas Files (usa el enlace directo
+     al .mp3) o cualquier URL directa de audio.
+
+  2) Cada botón de reproducción tiene un atributo data-tiempo="X"
+     (en segundos). Ajusta ese número según el minuto exacto en el
+     que empieza esa palabra o sección dentro de tu audio real.
+     Busca en el código: data-tiempo="0", data-tiempo="8", etc.
+  ============================================================
+-->
+<style>
+  :root{
+    --naranja:#db6015;
+    --amarillo:#f7be00;
+    --azul-oscuro:#244b5a;
+    --rojo:#993921;
+    --fondo-claro:#f0f8ff;
+    --blanco:#ffffff;
+    --correcto:#2e7d32;
+    --incorrecto:#993921;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    font-family:"Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    background:linear-gradient(160deg, #1a3947, var(--azul-oscuro) 55%, #1a3947);
+    overflow:hidden; color:var(--azul-oscuro);
+    -webkit-user-select:none; user-select:none;
+  }
+  strong{color:var(--rojo);}
+
+  #stage-wrapper{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #stage{
+    width:1280px; height:720px; background:var(--blanco); position:relative;
+    border-radius:22px; box-shadow:0 20px 60px rgba(0,0,0,.45); overflow:hidden; flex-shrink:0;
+  }
+  .franja{ position:absolute; left:0; right:0; height:10px; z-index:5;
+    background:repeating-linear-gradient(90deg, var(--naranja) 0 26px, var(--amarillo) 26px 52px,
+      var(--azul-oscuro) 52px 78px, var(--rojo) 78px 104px); }
+  .franja.arriba{top:0;} .franja.abajo{bottom:0;}
+
+  .slide{
+    position:absolute; top:10px; bottom:10px; left:0; right:0; display:flex; flex-direction:column;
+    padding:34px 68px 26px; opacity:0; transform:translateX(40px);
+    transition:opacity .4s ease, transform .4s ease; pointer-events:none;
+  }
+  .slide.active{ opacity:1; transform:translateX(0); pointer-events:auto; }
+
+  .eyebrow{ font-size:.76rem; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:var(--naranja); margin-bottom:4px; }
+  h1.slide-title{ font-size:1.9rem; font-weight:800; color:var(--azul-oscuro); margin:0 0 12px; }
+  .slide p{ font-size:1rem; line-height:1.5; margin:0 0 10px; }
+  .slide-body{ flex:1; display:flex; flex-direction:column; overflow:hidden; }
+
+  .pill{ display:inline-block; background:var(--amarillo); color:#4a3900; font-weight:700; font-size:.75rem; padding:5px 14px; border-radius:999px; margin-right:8px; }
+  .pill.azul{background:var(--azul-oscuro); color:white;}
+  .pill.naranja{background:var(--naranja); color:white;}
+
+  .nav-arrow{ position:fixed; top:50%; transform:translateY(-50%); width:62px; height:62px; border-radius:50%;
+    background:var(--naranja); border:3px solid var(--amarillo); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; z-index:50; box-shadow:0 8px 20px rgba(0,0,0,.35); transition:opacity .25s, transform .2s, background .2s; }
+  .nav-arrow:hover{ background:var(--rojo); transform:translateY(-50%) scale(1.08); }
+  .nav-arrow svg{ width:26px; height:26px; }
+  .nav-arrow.izq{ left:24px; } .nav-arrow.der{ right:24px; } .nav-arrow.oculto{ opacity:0; pointer-events:none; }
+
+  .dots{ position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:6px; z-index:40; pointer-events:none; }
+  .dot{ width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.35); }
+  .dot.activo{ background:var(--amarillo); width:20px; border-radius:5px; transition:.3s; }
+
+  .centro{ display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; flex:1; }
+  .tarjetas-fila{ display:flex; gap:18px; flex-wrap:wrap; }
+  .tarjeta{ background:var(--fondo-claro); border-radius:16px; padding:16px 20px; flex:1; min-width:200px; box-shadow:0 4px 12px rgba(36,75,90,.08); }
+  .tarjeta h3{ margin:0 0 6px; color:var(--naranja); font-size:1.02rem; }
+  .icono-circulo{ width:52px; height:52px; border-radius:50%; background:var(--amarillo); display:flex; align-items:center; justify-content:center; margin-bottom:8px; font-size:1.3rem; }
+
+  .flip-card{ perspective:1200px; min-width:230px; flex:1; height:145px; cursor:pointer; }
+  .flip-inner{ position:relative; width:100%; height:100%; transition:transform .5s; transform-style:preserve-3d; }
+  .flip-card.flipped .flip-inner{ transform:rotateY(180deg); }
+  .flip-front,.flip-back{ position:absolute; inset:0; backface-visibility:hidden; border-radius:16px; padding:14px 16px; display:flex; flex-direction:column; justify-content:center; box-shadow:0 4px 12px rgba(36,75,90,.1); }
+  .flip-front{ background:var(--azul-oscuro); color:white; }
+  .flip-front .toca{ margin-top:auto; font-size:.7rem; opacity:.75; }
+  .flip-back{ background:var(--amarillo); color:#4a3900; transform:rotateY(180deg); }
+  .flip-front h3{ color:var(--amarillo); margin:0 0 6px; font-size:1.05rem; }
+
+  /* Reproductor de audio */
+  .reproductor{
+    display:flex; align-items:center; gap:14px; background:var(--azul-oscuro); color:white;
+    border-radius:16px; padding:16px 22px; margin:10px 0;
+  }
+  .btn-play{
+    width:52px; height:52px; border-radius:50%; background:var(--amarillo); border:none; color:#4a3900;
+    font-size:1.2rem; cursor:pointer; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    transition:.15s;
+  }
+  .btn-play:hover{ background:white; }
+  .btn-play.reproduciendo{ background:var(--naranja); color:white; animation:pulsoaudio 1s infinite; }
+  @keyframes pulsoaudio{ 0%,100%{ box-shadow:0 0 0 0 rgba(219,96,21,.5);} 50%{ box-shadow:0 0 0 10px rgba(219,96,21,0);} }
+  .reproductor-texto{ font-size:.92rem; }
+  .reproductor-texto b{ display:block; font-size:1rem; color:var(--amarillo); }
+
+  .aviso-audio{ font-size:.72rem; color:#c9d7de; margin-top:2px; }
+
+  .altavoz{
+    width:30px; height:30px; border-radius:50%; background:var(--amarillo); border:none; color:#4a3900;
+    cursor:pointer; font-size:.9rem; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    transition:.15s;
+  }
+  .altavoz:hover{ background:var(--naranja); color:white; }
+  .altavoz.reproduciendo{ background:var(--naranja); color:white; }
+
+  table.tabla-vocab{ width:100%; border-collapse:collapse; font-size:.95rem; }
+  table.tabla-vocab th{ background:var(--azul-oscuro); color:white; padding:9px 12px; text-align:left; }
+  table.tabla-vocab td{ padding:9px 12px; border-bottom:1px solid #e0e9ee; vertical-align:middle; }
+  table.tabla-vocab tr:nth-child(even){ background:var(--fondo-claro); }
+  td.kiche{ font-weight:800; color:var(--rojo); font-size:1.05rem; }
+
+  .juego-wrap{ display:flex; gap:36px; flex:1; }
+  .juego-col{ flex:1; display:flex; flex-direction:column; gap:10px; justify-content:center; }
+  .match-item{ background:white; border:2px solid var(--azul-oscuro); border-radius:10px; padding:11px 16px; cursor:pointer; font-weight:700; text-align:center; color:var(--azul-oscuro); transition:.15s; }
+  .match-item.kiche{ color:var(--rojo); }
+  .match-item.selected{ background:var(--amarillo); border-color:var(--amarillo); }
+  .match-item.matched{ background:var(--correcto); border-color:var(--correcto); color:white; cursor:default; }
+  .feedback{ margin-top:10px; font-weight:700; font-size:.9rem; min-height:20px; }
+  .feedback.correcto{ color:var(--correcto); } .feedback.incorrecto{ color:var(--incorrecto); }
+
+  .quiz-group{ background:var(--fondo-claro); border-radius:14px; padding:14px 18px; margin-bottom:12px; }
+  .quiz-pregunta{ font-weight:700; margin-bottom:8px; color:var(--azul-oscuro); font-size:.95rem; }
+  .quiz-opciones{ display:flex; gap:10px; flex-wrap:wrap; }
+  .quiz-option{ background:white; border:2px solid var(--azul-oscuro); color:var(--azul-oscuro); padding:8px 15px; border-radius:10px; cursor:pointer; font-family:inherit; font-weight:700; font-size:.86rem; transition:.15s; }
+  .quiz-option:hover{ background:#eaf4fb; }
+  .quiz-option.correct{ background:var(--correcto); border-color:var(--correcto); color:white; }
+  .quiz-option.incorrect{ background:var(--incorrecto); border-color:var(--incorrecto); color:white; animation:shake .35s; }
+  .quiz-option:disabled{ cursor:default; }
+  @keyframes shake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-5px);} 75%{transform:translateX(5px);} }
+
+  .dialogo-caja{ background:var(--fondo-claro); border-radius:16px; padding:18px 22px; flex:1; overflow-y:auto; }
+  .linea-dialogo{ margin-bottom:10px; font-size:1rem; }
+  .linea-dialogo b{ color:var(--naranja); }
+
+  .sello{ width:160px; height:160px; border-radius:50%; background:radial-gradient(circle, var(--amarillo), var(--naranja));
+    display:flex; align-items:center; justify-content:center; flex-direction:column; color:white; font-weight:800;
+    text-align:center; margin:0 auto; border:6px solid white; box-shadow:0 10px 25px rgba(0,0,0,.25); font-size:.85rem; }
+  .sello span{ font-size:2.1rem; }
+</style>
+</head>
+<body>
+
+<div id="stage-wrapper">
+  <div id="stage">
+    <div class="franja arriba"></div>
+    <div class="franja abajo"></div>
+
+    <!-- ===== 1. PORTADA ===== -->
+    <div class="slide active">
+      <div class="centro">
+        <svg width="140" height="140" viewBox="0 0 150 150" style="margin-bottom:6px;">
+          <circle cx="75" cy="75" r="55" fill="#f7be00"/>
+          <circle cx="58" cy="65" r="6" fill="#244b5a"/>
+          <circle cx="92" cy="65" r="6" fill="#244b5a"/>
+          <path d="M55 90 Q75 108 95 90" stroke="#db6015" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M20 55 Q10 40 22 25" stroke="#db6015" stroke-width="7" fill="none" stroke-linecap="round"/>
+        </svg>
+        <div class="pill naranja">Idioma Maya K'iche'</div>
+        <h1 style="font-size:2.1rem; font-weight:800; color:var(--azul-oscuro); margin:12px 0 4px;">¡Chqeta'maj le Rutzil Wachaj!</h1>
+        <h2 style="font-size:1.25rem; font-weight:800; color:var(--rojo); margin:0 0 14px;">Aprendamos los saludos</h2>
+        <p style="font-size:1rem;">Quinto grado de Primaria · Colegio Escolaris</p>
+        <div class="tarjeta" style="max-width:520px; margin-top:16px; text-align:center;">
+          <p style="margin:0;">¡Bienvenido y bienvenida! Hoy aprenderemos a saludar en k'iche' y a mostrar respeto según con quién hablamos. Recuerda: <strong>saludar en k'iche' es abrir el corazón</strong>. 🌅</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 2. OBJETIVOS ===== -->
+    <div class="slide">
+      <span class="eyebrow">Antes de comenzar</span>
+      <h1 class="slide-title">Objetivos de aprendizaje</h1>
+      <div class="slide-body">
+        <div class="tarjetas-fila" style="align-items:stretch;">
+          <div class="tarjeta"><div class="icono-circulo">👋</div><h3>Reconocer</h3><p style="font-size:.9rem;">Identificar los saludos principales en k'iche' y su significado en español.</p></div>
+          <div class="tarjeta"><div class="icono-circulo">🙏</div><h3>Comprender</h3><p style="font-size:.9rem;">Comprender el uso de los clasificadores de respeto (a/al, tat/nan) según la edad de la persona.</p></div>
+          <div class="tarjeta"><div class="icono-circulo">🗣️</div><h3>Practicar</h3><p style="font-size:.9rem;">Participar en un diálogo sencillo utilizando los saludos aprendidos.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 3. ACTIVACIÓN CONOCIMIENTOS PREVIOS ===== -->
+    <div class="slide">
+      <span class="eyebrow">Recordemos</span>
+      <h1 class="slide-title">Activación de conocimientos previos</h1>
+      <div class="slide-body">
+        <div class="tarjetas-fila">
+          <div class="tarjeta"><div class="icono-circulo">💭</div><p style="font-size:.94rem;">¿Saludas igual a un amigo que a una persona mayor, como tu abuela o tu maestro? ¿Por qué?</p></div>
+          <div class="tarjeta"><div class="icono-circulo">🌄</div><p style="font-size:.94rem;">¿Qué dices en español cuando saludas por la mañana? ¿Y por la noche?</p></div>
+        </div>
+        <div class="flip-card" style="max-width:360px; margin-top:16px;">
+          <div class="flip-inner">
+            <div class="flip-front"><h3>¿Sabes qué significa "Maltyox"?</h3><span class="toca">👉 Haz clic para descubrirlo</span></div>
+            <div class="flip-back"><p style="margin:0; font-size:1.2rem;">Significa <strong>"gracias"</strong> 🙏</p><p style="margin:6px 0 0; font-size:.82rem;">Es una de las palabras que usaremos hoy.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 4. INTRODUCCIÓN AUDITIVA ===== -->
+    <div class="slide">
+      <span class="eyebrow">Introducción auditiva</span>
+      <h1 class="slide-title">Escucha el sonido del k'iche'</h1>
+      <div class="slide-body">
+        <div class="tarjeta" style="max-width:100%;">
+          <p>Antes de leer el vocabulario, escucha cómo suenan estas palabras en boca de un hablante de k'iche'. Puedes escucharlo las veces que necesites.</p>
+        </div>
+        <div class="reproductor">
+          <button class="btn-play" data-tiempo="0" data-audio-id="audioPrincipal">▶</button>
+          <div class="reproductor-texto">
+            <b>Audio Overview: Saludar en k'iche' es abrir el corazón</b>
+            Introducción y pronunciación del vocabulario de esta lección.
+            <div class="aviso-audio">🎧 El audio se activará aquí una vez que la maestra lo cargue.</div>
+          </div>
+        </div>
+        <div class="centro" style="flex:none; padding-top:6px;">
+          <p style="font-size:.9rem; color:var(--azul-oscuro);">👉 En la próxima página verás cada palabra con su propio botón de audio 🔊</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 5. VOCABULARIO PRINCIPAL ===== -->
+    <div class="slide">
+      <span class="eyebrow">I. Vocabulario principal</span>
+      <h1 class="slide-title">Los saludos en k'iche'</h1>
+      <p style="font-size:.88rem; color:var(--naranja); font-weight:700;">🔊 Toca el altavoz junto a cada palabra para escuchar su pronunciación</p>
+      <div class="slide-body">
+        <table class="tabla-vocab">
+          <tr><th></th><th>K'iche'</th><th>Español</th></tr>
+          <tr>
+            <td><button class="altavoz" data-tiempo="8" data-audio-id="audioPrincipal">🔊</button></td>
+            <td class="kiche">Saqirik!</td><td>¡Buenos días!</td>
+          </tr>
+          <tr>
+            <td><button class="altavoz" data-tiempo="15" data-audio-id="audioPrincipal">🔊</button></td>
+            <td class="kiche">Xb'e q'ij!</td><td>¡Buenas tardes!</td>
+          </tr>
+          <tr>
+            <td><button class="altavoz" data-tiempo="22" data-audio-id="audioPrincipal">🔊</button></td>
+            <td class="kiche">Xok aq'ab'!</td><td>¡Buenas noches!</td>
+          </tr>
+          <tr>
+            <td><button class="altavoz" data-tiempo="29" data-audio-id="audioPrincipal">🔊</button></td>
+            <td class="kiche">Jeb'a'!</td><td>¡Adiós!</td>
+          </tr>
+          <tr>
+            <td><button class="altavoz" data-tiempo="36" data-audio-id="audioPrincipal">🔊</button></td>
+            <td class="kiche">Maltyox</td><td>Gracias</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===== 6. EL VALOR DEL RESPETO ===== -->
+    <div class="slide">
+      <span class="eyebrow">II. El valor del respeto</span>
+      <h1 class="slide-title">Los clasificadores según la edad</h1>
+      <div class="slide-body">
+        <p>En k'iche' usamos palabras especiales antes del nombre de una persona, según su edad. Toca cada tarjeta para ver un ejemplo.</p>
+        <div class="tarjetas-fila" style="align-items:stretch;">
+          <div class="flip-card">
+            <div class="flip-inner">
+              <div class="flip-front"><h3>a / al</h3><p style="font-size:.85rem; margin:0;">Para amigos y jóvenes</p><span class="toca">Toca para ver un ejemplo</span></div>
+              <div class="flip-back"><p style="margin:0; font-size:1.1rem;"><strong>a Wel</strong></p><p style="margin:4px 0 0;">= Manuel (hablando con respeto entre jóvenes)</p></div>
+            </div>
+          </div>
+          <div class="flip-card">
+            <div class="flip-inner">
+              <div class="flip-front"><h3>tat / nan</h3><p style="font-size:.85rem; margin:0;">Para maestros y personas mayores</p><span class="toca">Toca para ver un ejemplo</span></div>
+              <div class="flip-back"><p style="margin:0; font-size:1.1rem;"><strong>tat Xwan</strong></p><p style="margin:4px 0 0;">= Sr. Juan (hablando con respeto a un mayor)</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 7. ACTIVIDAD 1: RELACIONAR ===== -->
+    <div class="slide">
+      <span class="eyebrow">III. Actividad interactiva 1</span>
+      <h1 class="slide-title">Une el saludo con su significado</h1>
+      <p style="font-size:.88rem; color:var(--naranja); font-weight:700;">👉 Toca una palabra en k'iche' y luego su significado en español</p>
+      <div class="slide-body">
+        <div class="juego-wrap">
+          <div class="juego-col">
+            <div class="match-item kiche" data-side="k" data-pair="1">Saqirik</div>
+            <div class="match-item kiche" data-side="k" data-pair="2">Xb'e q'ij</div>
+            <div class="match-item kiche" data-side="k" data-pair="3">Maltyox</div>
+            <div class="match-item kiche" data-side="k" data-pair="4">Jeb'a'</div>
+          </div>
+          <div class="juego-col">
+            <div class="match-item" data-side="e" data-pair="2">Buenas tardes</div>
+            <div class="match-item" data-side="e" data-pair="4">¡Adiós!</div>
+            <div class="match-item" data-side="e" data-pair="1">Buenos días</div>
+            <div class="match-item" data-side="e" data-pair="3">Gracias</div>
+          </div>
+        </div>
+        <div class="feedback" id="match-feedback" style="text-align:center; font-size:1rem;"></div>
+      </div>
+    </div>
+
+    <!-- ===== 8. ACTIVIDAD 2: COMPLETA LA ORACIÓN ===== -->
+    <div class="slide">
+      <span class="eyebrow">III. Actividad interactiva 2</span>
+      <h1 class="slide-title">Completa el saludo respetuoso</h1>
+      <div class="slide-body" style="overflow-y:auto;">
+        <div class="quiz-group">
+          <div class="quiz-pregunta">1. ¡Saqirik, _____ Manuel! (Saludando a un amigo)</div>
+          <div class="quiz-opciones">
+            <button class="quiz-option" data-correct="true" data-msg="¡Correcto! 'a' se usa para amigos y jóvenes, como en 'a Wel'.">a</button>
+            <button class="quiz-option" data-correct="false" data-msg="No es correcto. 'tat' se usa para maestros o personas mayores, no para un amigo. ¡Inténtalo de nuevo!">tat</button>
+          </div>
+          <div class="feedback"></div>
+        </div>
+        <div class="quiz-group">
+          <div class="quiz-pregunta">2. ¿La utz _____ ? (Pregunta formal a tu maestro)</div>
+          <div class="quiz-opciones">
+            <button class="quiz-option" data-correct="false" data-msg="No es correcto. 'awach' es la forma informal, usada entre amigos. ¡Vuelve a intentarlo!">awach</button>
+            <button class="quiz-option" data-correct="true" data-msg="¡Correcto! 'wach la' es la forma respetuosa para hablar con un maestro.">wach la</button>
+          </div>
+          <div class="feedback"></div>
+        </div>
+        <div class="quiz-group">
+          <div class="quiz-pregunta">3. Utz, _____ . (Respuesta de "Bien, gracias")</div>
+          <div class="quiz-opciones">
+            <button class="quiz-option" data-correct="true" data-msg="¡Correcto! 'Maltyox' significa 'gracias'.">maltyox</button>
+            <button class="quiz-option" data-correct="false" data-msg="No es correcto. 'Saqirik' es un saludo, no significa 'gracias'. ¡Inténtalo de nuevo!">saqirik</button>
+          </div>
+          <div class="feedback"></div>
+        </div>
+        <div class="quiz-group">
+          <div class="quiz-pregunta">4. ¡Xok aq'ab', _____ Sebastiana! (Saludando a una abuela)</div>
+          <div class="quiz-opciones">
+            <button class="quiz-option" data-correct="true" data-msg="¡Correcto! 'nan' se usa para personas mayores, como una abuela.">nan</button>
+            <button class="quiz-option" data-correct="false" data-msg="No es correcto. Piensa en el clasificador que se usa para personas mayores. ¡Vuelve a intentarlo!">ali</button>
+          </div>
+          <div class="feedback"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 9. DIÁLOGO REAL ===== -->
+    <div class="slide">
+      <span class="eyebrow">IV. Práctica de diálogo real</span>
+      <h1 class="slide-title">Escucha y sigue la lectura</h1>
+      <div class="slide-body">
+        <div class="reproductor">
+          <button class="btn-play" data-tiempo="60" data-audio-id="audioPrincipal">▶</button>
+          <div class="reproductor-texto">
+            <b>Diálogo: a Wel y a Lu'</b>
+            Escucha mientras sigues la lectura del diálogo.
+            <div class="aviso-audio">🎧 El audio se activará aquí una vez que la maestra lo cargue.</div>
+          </div>
+        </div>
+        <div class="dialogo-caja">
+          <div class="linea-dialogo"><b>a Wel:</b> ¡Xb'e q'ij, a Lu'!</div>
+          <div class="linea-dialogo"><b>a Lu':</b> ¡Xb'e q'ij! ¿La utz awach?</div>
+          <div class="linea-dialogo"><b>a Wel:</b> Utz, maltyox. ¿E k'u ri at?</div>
+          <div class="linea-dialogo"><b>a Lu':</b> Utz, maltyox. ¡Jeb'a'!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 10. CIERRE ===== -->
+    <div class="slide">
+      <div class="centro">
+        <div class="sello"><span>🏅</span>¡Lo lograste!</div>
+        <h1 style="font-size:1.9rem; font-weight:800; color:var(--azul-oscuro); margin:18px 0 6px;">¡Felicidades!</h1>
+        <p style="max-width:520px; font-size:1rem;">Aprendiste a saludar en k'iche' y a mostrar respeto según la edad de la persona. Recuerda: <strong>saludar en k'iche' es abrir el corazón</strong>. ¡Practícalo con tu familia! 🌅</p>
+        <div class="pill azul" style="margin-top:10px;">Idioma Maya K'iche' · Quinto Primaria · Colegio Escolaris</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Reproductor de audio compartido (oculto) -->
+<audio id="audioPrincipal" preload="none">
+  <source src="" type="audio/mpeg">
+</audio>
+
+<div class="nav-arrow izq oculto" id="flecha-izq" aria-label="Página anterior">
+  <svg viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="nav-arrow der" id="flecha-der" aria-label="Página siguiente">
+  <svg viewBox="0 0 24 24" fill="none"><path d="M9 18l6-6-6-6" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="dots" id="dots"></div>
+
+<script>
+  const stage = document.getElementById('stage');
+  function ajustarEscala(){
+    const escala = Math.min(window.innerWidth/1280, window.innerHeight/720);
+    stage.style.transform = 'scale(' + escala + ')';
+  }
+  window.addEventListener('resize', ajustarEscala); ajustarEscala();
+
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const flechaIzq = document.getElementById('flecha-izq');
+  const flechaDer = document.getElementById('flecha-der');
+  const dotsWrap = document.getElementById('dots');
+  let actual = 0;
+  slides.forEach(()=>{ const d=document.createElement('div'); d.className='dot'; dotsWrap.appendChild(d); });
+  const dots = Array.from(dotsWrap.children);
+
+  function mostrar(i){
+    slides.forEach((s, idx)=> s.classList.toggle('active', idx===i));
+    dots.forEach((d, idx)=> d.classList.toggle('activo', idx===i));
+    flechaIzq.classList.toggle('oculto', i===0);
+    flechaDer.classList.toggle('oculto', i===slides.length-1);
+    actual = i;
+  }
+  function siguiente(){ if(actual < slides.length-1) mostrar(actual+1); }
+  function anterior(){ if(actual > 0) mostrar(actual-1); }
+  flechaDer.addEventListener('click', siguiente);
+  flechaIzq.addEventListener('click', anterior);
+  document.addEventListener('keydown', e=>{ if(e.key==='ArrowRight') siguiente(); if(e.key==='ArrowLeft') anterior(); });
+  let touchX=null;
+  document.addEventListener('touchstart', e=> touchX = e.touches[0].clientX);
+  document.addEventListener('touchend', e=>{
+    if(touchX===null) return;
+    const diff = e.changedTouches[0].clientX - touchX;
+    if(diff>60) anterior(); if(diff<-60) siguiente();
+    touchX=null;
+  });
+  mostrar(0);
+
+  document.querySelectorAll('.flip-card').forEach(c=> c.addEventListener('click', ()=> c.classList.toggle('flipped')));
+
+  // ===== Audio: botones grandes y altavoces =====
+  const audio = document.getElementById('audioPrincipal');
+  let botonActivo = null;
+
+  function marcarInactivo(){
+    if(botonActivo){ botonActivo.classList.remove('reproduciendo'); if(botonActivo.classList.contains('btn-play')) botonActivo.textContent='▶'; }
+    botonActivo = null;
+  }
+  audio.addEventListener('pause', marcarInactivo);
+  audio.addEventListener('ended', marcarInactivo);
+
+  document.querySelectorAll('.btn-play, .altavoz').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const tiempo = parseFloat(btn.dataset.tiempo || '0');
+      if(!audio.currentSrc || audio.error){
+        const previo = btn.textContent;
+        btn.textContent = '⚠';
+        setTimeout(()=>{ btn.textContent = previo; }, 900);
+        return;
+      }
+      if(botonActivo === btn && !audio.paused){
+        audio.pause();
+        return;
+      }
+      marcarInactivo();
+      audio.currentTime = tiempo;
+      audio.play().catch(()=>{});
+      btn.classList.add('reproduciendo');
+      if(btn.classList.contains('btn-play')) btn.textContent = '❚❚';
+      botonActivo = btn;
+    });
+  });
+
+  // ===== Quiz genérico =====
+  document.addEventListener('click', function(e){
+    const btn = e.target.closest('.quiz-option');
+    if(!btn) return;
+    const grupo = btn.closest('.quiz-group');
+    const fb = grupo.querySelector('.feedback');
+    const esCorrecta = btn.dataset.correct === 'true';
+    if(esCorrecta){
+      grupo.querySelectorAll('.quiz-option').forEach(b=>{ b.classList.remove('incorrect'); b.disabled = true; });
+      btn.classList.add('correct');
+      fb.textContent = btn.dataset.msg; fb.className = 'feedback correcto';
+    } else {
+      btn.classList.remove('incorrect'); void btn.offsetWidth; btn.classList.add('incorrect');
+      fb.textContent = btn.dataset.msg; fb.className = 'feedback incorrecto';
+    }
+  });
+
+  // ===== Juego de relacionar =====
+  let selK=null, selE=null;
+  const matchFeedback = document.getElementById('match-feedback');
+  document.querySelectorAll('.match-item').forEach(item=>{
+    item.addEventListener('click', ()=>{
+      if(item.classList.contains('matched')) return;
+      if(item.dataset.side==='k'){ if(selK) selK.classList.remove('selected'); selK=item; item.classList.add('selected'); }
+      else{ if(selE) selE.classList.remove('selected'); selE=item; item.classList.add('selected'); }
+      if(selK && selE){
+        if(selK.dataset.pair === selE.dataset.pair){
+          selK.classList.add('matched'); selE.classList.add('matched');
+          selK.classList.remove('selected'); selE.classList.remove('selected');
+          matchFeedback.textContent='¡Muy bien! Esa pareja es correcta. 🎉'; matchFeedback.className='feedback correcto';
+          selK=null; selE=null;
+          const total=document.querySelectorAll('.match-item').length;
+          const hechas=document.querySelectorAll('.match-item.matched').length;
+          if(hechas===total){ matchFeedback.textContent='🎉 ¡Excelente! Emparejaste todos los saludos.'; }
+        } else {
+          matchFeedback.textContent='Esa pareja no coincide todavía. ¡Inténtalo de nuevo!'; matchFeedback.className='feedback incorrecto';
+          const l=selK, r=selE;
+          setTimeout(()=>{ l.classList.remove('selected'); r.classList.remove('selected'); }, 500);
+          selK=null; selE=null;
+        }
+      }
+    });
+  });
+</script>
+
+</body>
+</html>
